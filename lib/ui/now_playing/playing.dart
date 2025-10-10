@@ -36,18 +36,21 @@ class _NowPlayingPageState extends State<NowPlayingPage>
     with SingleTickerProviderStateMixin {
   late AudioPlayerManager _audioPlayerManager;
   late AnimationController _imageAnimController;
-
+  late int _selectedItemIndex;
+  late Song _song;
   @override
   void initState() {
     super.initState();
+    _song = widget.playingSong;
     _imageAnimController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 12000),
     );
     _audioPlayerManager = AudioPlayerManager(
-      songUrl: widget.playingSong.source,
+      songUrl: _song.source,
     );
     _audioPlayerManager.init();
+    _selectedItemIndex = widget.songs.indexOf(widget.playingSong);
   }
 
   @override
@@ -69,7 +72,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(widget.playingSong.album),
+              Text(_song.album),
               const SizedBox(height: 16),
               const Text('_ ___ _'),
               const SizedBox(height: 48),
@@ -82,7 +85,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
                   borderRadius: BorderRadius.circular(radius),
                   child: FadeInImage.assetNetwork(
                     placeholder: 'assets/ITunes_12.2_logo.png',
-                    image: widget.playingSong.image,
+                    image: _song.image,
                     width: screenWidth - delta,
                     height: screenWidth - delta,
                     imageErrorBuilder: (context, text, stackTrace) {
@@ -109,7 +112,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
                       Column(
                         children: [
                           Text(
-                            widget.playingSong.title,
+                            _song.title,
                             style: Theme.of(context).textTheme.bodyMedium!
                                 .copyWith(
                                   color: Theme.of(
@@ -119,7 +122,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            widget.playingSong.artist,
+                            _song.artist,
                             style: Theme.of(context).textTheme.bodyMedium!
                                 .copyWith(
                                   color: Theme.of(
@@ -157,11 +160,13 @@ class _NowPlayingPageState extends State<NowPlayingPage>
       ),
     );
   }
+
   @override
-  void dispose(){
+  void dispose() {
     _audioPlayerManager.dispose();
     super.dispose();
   }
+
   Widget _mediaButtons() {
     return SizedBox(
       child: Row(
@@ -174,14 +179,14 @@ class _NowPlayingPageState extends State<NowPlayingPage>
             size: 24,
           ),
           MediaButtonControl(
-            function: null,
+            function: _setPrevSong,
             icon: Icons.skip_previous,
             color: Colors.deepPurple,
             size: 36,
           ),
           _playButton(),
           MediaButtonControl(
-            function: null,
+            function: _setNextSong,
             icon: Icons.skip_next,
             color: Colors.deepPurple,
             size: 36,
@@ -205,7 +210,19 @@ class _NowPlayingPageState extends State<NowPlayingPage>
         final progress = durationState?.progress ?? Duration.zero;
         final buffered = durationState?.buffered ?? Duration.zero;
         final total = durationState?.total ?? Duration.zero;
-        return ProgressBar(progress: progress, total: total);
+        return ProgressBar(
+          progress: progress,
+          total: total,
+          buffered: buffered,
+          onSeek: _audioPlayerManager.player.seek,
+          barHeight: 5.0,
+          barCapShape: BarCapShape.round,
+          baseBarColor: Colors.grey.withOpacity(0.3),
+          progressBarColor: Colors.greenAccent.withOpacity(0.5),
+          bufferedBarColor: Colors.black.withOpacity(0.5),
+          thumbColor: Colors.blueAccent,
+          thumbRadius: 10.0,
+        );
       },
     );
   }
@@ -255,6 +272,22 @@ class _NowPlayingPageState extends State<NowPlayingPage>
         }
       },
     );
+  }
+  void _setNextSong(){
+    ++_selectedItemIndex;
+    final nextSong = widget.songs[_selectedItemIndex];
+    _audioPlayerManager.updateSongUrl(nextSong.source);
+    setState(() {
+      _song = nextSong;
+    });
+  }
+  void _setPrevSong(){
+    --_selectedItemIndex;
+    final nextSong = widget.songs[_selectedItemIndex];
+    _audioPlayerManager.updateSongUrl(nextSong.source);
+    setState(() {
+      _song = nextSong;
+    });
   }
 }
 
