@@ -38,17 +38,18 @@ class _NowPlayingPageState extends State<NowPlayingPage>
   late AnimationController _imageAnimController;
   late int _selectedItemIndex;
   late Song _song;
+  late double _currentAnimationPosition = 0.0;
+
   @override
   void initState() {
     super.initState();
+    _currentAnimationPosition = 0.0;
     _song = widget.playingSong;
     _imageAnimController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 12000),
     );
-    _audioPlayerManager = AudioPlayerManager(
-      songUrl: _song.source,
-    );
+    _audioPlayerManager = AudioPlayerManager(songUrl: _song.source);
     _audioPlayerManager.init();
     _selectedItemIndex = widget.songs.indexOf(widget.playingSong);
   }
@@ -164,6 +165,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
   @override
   void dispose() {
     _audioPlayerManager.dispose();
+    _imageAnimController.dispose();
     super.dispose();
   }
 
@@ -236,6 +238,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
         final playing = playState?.playing;
         if (processingState == ProcessingState.loading ||
             processingState == ProcessingState.buffering) {
+          _pauseRotationAnim();
           return Container(
             margin: const EdgeInsets.all(8),
             width: 48,
@@ -246,24 +249,33 @@ class _NowPlayingPageState extends State<NowPlayingPage>
           return MediaButtonControl(
             function: () {
               _audioPlayerManager.player.play();
+              _imageAnimController.forward(from: _currentAnimationPosition);
+              _imageAnimController.repeat();
             },
             icon: Icons.play_arrow,
             color: null,
             size: 48,
           );
         } else if (processingState != ProcessingState.completed) {
+          _playRotationAnim();
           return MediaButtonControl(
             function: () {
               _audioPlayerManager.player.pause();
+              _pauseRotationAnim();
             },
             icon: Icons.pause,
             color: null,
             size: 48,
           );
         } else {
+          if (processingState == ProcessingState.completed) {
+            _stopRotationAnim();
+          }
           return MediaButtonControl(
             function: () {
               _audioPlayerManager.player.seek(Duration.zero);
+              _resetRotationAnim();
+              _playRotationAnim();
             },
             icon: Icons.replay,
             color: null,
@@ -273,21 +285,44 @@ class _NowPlayingPageState extends State<NowPlayingPage>
       },
     );
   }
-  void _setNextSong(){
+
+  void _setNextSong() {
     ++_selectedItemIndex;
     final nextSong = widget.songs[_selectedItemIndex];
     _audioPlayerManager.updateSongUrl(nextSong.source);
+    _resetRotationAnim();
     setState(() {
       _song = nextSong;
     });
   }
-  void _setPrevSong(){
+
+  void _setPrevSong() {
     --_selectedItemIndex;
     final nextSong = widget.songs[_selectedItemIndex];
     _audioPlayerManager.updateSongUrl(nextSong.source);
+    _resetRotationAnim();
     setState(() {
       _song = nextSong;
     });
+  }
+
+  void _playRotationAnim() {
+    _imageAnimController.forward(from: _currentAnimationPosition);
+    _imageAnimController.repeat();
+  }
+
+  void _pauseRotationAnim() {
+    _stopRotationAnim();
+    _currentAnimationPosition = _imageAnimController.value;
+  }
+
+  void _stopRotationAnim() {
+    _imageAnimController.stop();
+  }
+
+  void _resetRotationAnim() {
+    _currentAnimationPosition = 0.0;
+    _imageAnimController.value = _currentAnimationPosition;
   }
 }
 
