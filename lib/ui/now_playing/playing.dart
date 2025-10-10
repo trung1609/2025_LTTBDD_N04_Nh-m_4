@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:audio_video_progress_bar/audio_video_progress_bar.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -39,6 +41,8 @@ class _NowPlayingPageState extends State<NowPlayingPage>
   late int _selectedItemIndex;
   late Song _song;
   late double _currentAnimationPosition = 0.0;
+  bool _isSuffle = false;
+  late LoopMode _loopMode;
 
   @override
   void initState() {
@@ -52,6 +56,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
     _audioPlayerManager = AudioPlayerManager(songUrl: _song.source);
     _audioPlayerManager.init();
     _selectedItemIndex = widget.songs.indexOf(widget.playingSong);
+    _loopMode = LoopMode.off;
   }
 
   @override
@@ -175,28 +180,28 @@ class _NowPlayingPageState extends State<NowPlayingPage>
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           MediaButtonControl(
-            function: null,
+            function: _setSuffle,
             icon: Icons.shuffle,
-            color: Colors.deepPurple,
+            color: _getSuffleColor(),
             size: 24,
           ),
           MediaButtonControl(
             function: _setPrevSong,
             icon: Icons.skip_previous,
-            color: Colors.deepPurple,
+            color: Colors.blueAccent,
             size: 36,
           ),
           _playButton(),
           MediaButtonControl(
             function: _setNextSong,
             icon: Icons.skip_next,
-            color: Colors.deepPurple,
+            color: Colors.blueAccent,
             size: 36,
           ),
           MediaButtonControl(
-            function: null,
-            icon: Icons.repeat,
-            color: Colors.deepPurple,
+            function: _setRepeatOption,
+            icon: _repeatingIcon(),
+            color: _getRepeatingIconColor(),
             size: 24,
           ),
         ],
@@ -253,7 +258,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
               _imageAnimController.repeat();
             },
             icon: Icons.play_arrow,
-            color: null,
+            color: Colors.blueAccent,
             size: 48,
           );
         } else if (processingState != ProcessingState.completed) {
@@ -264,7 +269,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
               _pauseRotationAnim();
             },
             icon: Icons.pause,
-            color: null,
+            color: Colors.blueAccent,
             size: 48,
           );
         } else {
@@ -278,7 +283,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
               _playRotationAnim();
             },
             icon: Icons.replay,
-            color: null,
+            color: Colors.blueAccent,
             size: 48,
           );
         }
@@ -286,8 +291,29 @@ class _NowPlayingPageState extends State<NowPlayingPage>
     );
   }
 
+  void _setSuffle() {
+    setState(() {
+      _isSuffle = !_isSuffle;
+    });
+  }
+
+  Color? _getSuffleColor() {
+    return _isSuffle ? Colors.blueAccent : Colors.black;
+  }
+
   void _setNextSong() {
-    ++_selectedItemIndex;
+    if (_isSuffle) {
+      var random = Random();
+      _selectedItemIndex = random.nextInt(widget.songs.length);
+    } else if (_selectedItemIndex < widget.songs.length - 1) {
+      ++_selectedItemIndex;
+    } else if (_loopMode == LoopMode.all &&
+        _selectedItemIndex == widget.songs.length - 1) {
+      _selectedItemIndex = 0;
+    }
+    if (_selectedItemIndex >= widget.songs.length) {
+      _selectedItemIndex = _selectedItemIndex % widget.songs.length;
+    }
     final nextSong = widget.songs[_selectedItemIndex];
     _audioPlayerManager.updateSongUrl(nextSong.source);
     _resetRotationAnim();
@@ -297,13 +323,48 @@ class _NowPlayingPageState extends State<NowPlayingPage>
   }
 
   void _setPrevSong() {
-    --_selectedItemIndex;
+    if (_isSuffle) {
+      var random = Random();
+      _selectedItemIndex = random.nextInt(widget.songs.length);
+    } else if (_selectedItemIndex > 0) {
+      --_selectedItemIndex;
+    } else if (_loopMode == LoopMode.all && _selectedItemIndex == 0) {
+      _selectedItemIndex = widget.songs.length - 1;
+    }
+    if (_selectedItemIndex < 0) {
+      _selectedItemIndex = (-1 * _selectedItemIndex) % widget.songs.length;
+    }
     final nextSong = widget.songs[_selectedItemIndex];
     _audioPlayerManager.updateSongUrl(nextSong.source);
     _resetRotationAnim();
     setState(() {
       _song = nextSong;
     });
+  }
+
+  IconData _repeatingIcon() {
+    return switch (_loopMode) {
+      LoopMode.one => Icons.repeat_one,
+      LoopMode.all => Icons.repeat_on,
+      _ => Icons.repeat,
+    };
+  }
+
+  void _setRepeatOption() {
+    if (_loopMode == LoopMode.off) {
+      _loopMode = LoopMode.one;
+    } else if (_loopMode == LoopMode.one) {
+      _loopMode = LoopMode.all;
+    } else {
+      _loopMode = LoopMode.off;
+    }
+    setState(() {
+      _audioPlayerManager.player.setLoopMode(_loopMode);
+    });
+  }
+
+  Color? _getRepeatingIconColor() {
+    return _loopMode == LoopMode.off ? Colors.black : Colors.blueAccent;
   }
 
   void _playRotationAnim() {
