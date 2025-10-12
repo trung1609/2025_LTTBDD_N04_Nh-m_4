@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_app/data/model/song.dart';
 import 'package:mobile_app/ui/discovery/discovery.dart';
 import 'package:mobile_app/ui/home/viewmodel.dart';
+import 'package:mobile_app/ui/now_playing/audio_player_manager.dart';
 import 'package:mobile_app/ui/setting/setting.dart';
 import 'package:mobile_app/ui/user/user.dart';
 
@@ -99,6 +100,7 @@ class _HomeTabPageState extends State<HomeTabPage> {
   @override
   void dispose() {
     _viewModel.songStream.close();
+    AudioPlayerManager().dispose();
     super.dispose();
   }
 
